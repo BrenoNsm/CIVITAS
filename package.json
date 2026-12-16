@@ -1,0 +1,8 @@
+{
+  "name":"civitas",
+  "private":true,
+  "type":"module",
+  "scripts":{"dev":"vite","build":"vite build","test":"npm run build && python3 -m tests.bridge"},
+  "dependencies":{"react":"18.3.1","react-dom":"18.3.1","lucide-react":"0.468.0"},
+  "devDependencies":{"vite":"6.1.0"}
+}

@@ -1,0 +1,36 @@
+# Ambientes e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Dependências, compilação e testes do frontend
+node_modules/
+.vite/
+.vite-temp/
+/web/dist/
+coverage/
+
+# Dados locais gerados pelo importador. Manter o ZIP original.
+/IBGE_Roraima_inventario_e_APIs/
+/data/*.sqlite
+/data/*.sqlite-*
+/coletas/
+*.log
+
+# Ferramentas de desenvolvimento reinstaláveis
+/web/.agents/skills/ui-ux-pro-max/
+
+# Configurações locais
+.env
+.env.*
+!.env.example
+!.env.*.example
+.DS_Store
+Thumbs.db

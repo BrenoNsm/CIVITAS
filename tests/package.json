@@ -1,0 +1,5 @@
+{
+  "name": "civitas-ui-tests",
+  "private": true,
+  "devDependencies": {"jsdom":"28.1.0"}
+}
