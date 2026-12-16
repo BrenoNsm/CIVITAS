@@ -9,6 +9,7 @@ from .storage import connect, publish, DATABASE, MISSING, ROOT
 
 RAW = ROOT/'coletas'
 ZIP = ROOT/'IBGE_Roraima_inventario_e_APIs.zip'
+COMPLEMENTO = ROOT/'backend'/'complemento'
 API = 'https://servicodados.ibge.gov.br/api/'
 P = 'entrega_ibge_rr/'
 W = 'ibge_work/'
@@ -16,6 +17,8 @@ W = 'ibge_work/'
 
 
 def category(i, survey):
+    if survey in (13, 40):
+        return 'Educação'
     for name, codes in {
         'População':'29171 29166 29168 48982 48984 48985 122231 122232',
         'Educação':'5908 60045', 'Trabalho e rendimento':'48986 60036 60038',
@@ -85,12 +88,38 @@ def load(archive,online,folder,now):
     places = read(P+'municipios_rr.json')
     short = {c[:-1]:c for c in places if len(c)==7}
     surveys = {x['id']:x for x in read(W+'pesquisas.json',API+'v1/pesquisas')}
+    catalog = read(P+'catalogo_indicadores.json')
+    original = {str(x['indicador_id']) for x in catalog if x['periodos_com_resultado_rr']}
+    extra_data = []
+    extra_ids = set()
+    for pesquisa in (13, 40):
+        for code in places:
+            name = f'pesquisa_{pesquisa}_{code}.json'
+            cache = COMPLEMENTO/name
+            url = API+f'v1/pesquisas/{pesquisa}/resultados/'+quote(code, safe='')
+            if online:
+                data = read('coletas/'+name, url)
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_bytes((folder/name).read_bytes())
+            elif cache.exists():
+                data = json.loads(cache.read_text())
+            else:
+                continue
+            entry = dict(arquivo=name, url=url)
+            extra_data.append((entry, data))
+            for r in data:
+                i = str(r['id'])
+                if i in original:
+                    continue
+                if any(v is not None and v not in MISSING
+                       for s in r['res'] for v in s['res'].values()):
+                    extra_ids.add(i)
     items, urls, annotations = {}, [], {}
     loaded = set()
-    for x in read(P+'catalogo_indicadores.json'):
-        if not x['periodos_com_resultado_rr']:
+    for x in catalog:
+        i, sid = str(x['indicador_id']), x['pesquisa_id']
+        if i not in original and i not in extra_ids:
             continue
-        i, sid = x['indicador_id'], x['pesquisa_id']
         if sid not in loaded:
             notes(read(W+f'meta_{sid}.json', x['url_metadado']), annotations)
             loaded.add(sid)
@@ -111,6 +140,21 @@ def load(archive,online,folder,now):
                 for year,v in s['res'].items():
                     if v is not None:
                         items[i]['rows'].setdefault(year,{})[code]=[v,(s.get('notas') or {}).get(year),len(urls)-1]
+    for entry, data in extra_data:
+        urls.append(entry['url'])
+        source = len(urls)-1
+        for r in data:
+            i = str(r['id'])
+            if i not in items or i in original:
+                continue
+            for s in r['res']:
+                code = str(s['localidade'])
+                code = short.get(code, code)
+                if code not in places:
+                    continue
+                for year,v in s['res'].items():
+                    if v is not None:
+                        items[i]['rows'].setdefault(year,{})[code]=[v,(s.get('notas') or {}).get(year),source]
     loc = quote('N3[14]|N6['+','.join(short.values())+']',safe='')
     urls.append(API+'v3/agregados/5938/periodos/-1/variaveis/all?localidades='+loc)
     pib = next(x for x in read(W+'aggdata_5938.json',urls[-1]) if str(x['id'])=='37')

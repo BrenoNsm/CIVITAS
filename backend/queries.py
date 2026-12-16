@@ -63,7 +63,7 @@ def select(conn, view, code='14', indicator='29171', year='', category='', q='',
     else:
         raise HTTPException(404,'Consulta inexistente')
     sql=f"""SELECT o.id,o.code,o.year,o.value,o.available,o.note,s.url,
-            i.meta,i.notes,p.metadata,count(*) OVER() AS total
+            i.meta,i.notes,i.quantitative,p.metadata,count(*) OVER() AS total
             FROM observations o JOIN indicators i USING(id)
             JOIN periods p USING(id,year) JOIN sources s ON s.id=o.source
             WHERE {condition} ORDER BY {ordering} LIMIT :limit OFFSET :offset"""
@@ -81,5 +81,33 @@ def select(conn, view, code='14', indicator='29171', year='', category='', q='',
     total=rows[0]['total'] if rows else 0
     for r in rows:
         del r['total']
+    if view=='indicadores' and rows:
+        enrich_history(conn,rows,code)
     return dict(rows=rows,total=total,
                 missing=sorted(set(selected)-set(available)),coverage=len(available))
+
+
+def enrich_history(conn, rows, code):
+    """Anexa ao resultado o período anterior e uma série curta para tendência."""
+    ids = list(dict.fromkeys(r['id'] for r in rows if r['quantitative']))
+    if not ids:
+        return
+    marks = ','.join('?' * len(ids))
+    history = {}
+    for h in conn.execute(f"""SELECT id,year,value FROM observations
+            WHERE code=? AND available AND id IN ({marks})
+            ORDER BY id,year DESC""", [code, *ids]):
+        if h['year'].isdigit():
+            history.setdefault(h['id'], []).append((h['year'], h['value']))
+    for r in rows:
+        if not r['quantitative']:
+            r['previous'] = None
+            r['history'] = []
+            continue
+        values = sorted(history.get(r['id'], []), key=lambda x: int(x[0]))
+        years = [y for y, _ in values]
+        index = years.index(r['year']) if r['year'] in years else -1
+        r['previous'] = (dict(year=values[index - 1][0], value=values[index - 1][1])
+                         if index > 0 else None)
+        recent = values[max(0, index - 11):index + 1] if index >= 0 else values[-12:]
+        r['history'] = [dict(year=y, value=v) for y, v in recent]

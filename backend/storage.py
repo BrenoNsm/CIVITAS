@@ -7,6 +7,9 @@ from tempfile import NamedTemporaryFile
 ROOT = Path(__file__).resolve().parents[1]
 DATABASE = ROOT / 'data/civitas.sqlite'
 MISSING = ('', '-', '..', '...', 'X', None)
+IDEB = {str(x) for x in (78183,78184,78186,78187,78188,78189,78190,78191,
+                         78192,78193,78194,78195,78196,78197,78198,78199,
+                         78200,78201)}
 
 
 def normalize(s):
@@ -46,7 +49,8 @@ def publish(db):
         conn.execute('INSERT INTO collection VALUES (?)', (db['date'],))
         for i, x in db['items'].items():
             search = normalize(' '.join([i,x['name'],x['category'],x['survey']]))
-            quantitative = bool(x['unit']) or i in ('30255','329756','30280')
+            quantitative = (bool(x['unit']) or i in ('30255','329756','30280')
+                            or i in IDEB)
             conn.execute('INSERT INTO indicators VALUES (?,?,?,?,?,?,?,?,?)',
                          (i,x['name'],x['category'],x['survey'],x['unit'],x['meta'],
                           json.dumps(x['notes']),search,quantitative))

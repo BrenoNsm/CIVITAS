@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {GraduationCap, HeartPulse, Users, Banknote, MapPinned, BusFront, BriefcaseBusiness,
-  HandHeart, Landmark, Search, MapPin, CalendarDays, Database, Check} from 'lucide-react'
+  HandHeart, Landmark, MapPin, CalendarDays, Database, Check} from 'lucide-react'
 import {useApi,period} from './api'
 import Results from './Results'
 import {Pending} from './Series'
@@ -28,16 +28,14 @@ function Header({date}) {
   </div></header>
 }
 
-const initial={localidade:'14',periodo:'',q:'',categoria:''}
+const initial={localidade:'14',periodo:'',categoria:''}
 
 function Explorer({catalog}) {
   const [filters,setFilters]=useState(initial)
-  const [page,setPage]=useState(0)
-  const {localidade,periodo,q,categoria}=filters
+  const {localidade,periodo,categoria}=filters
   const towns=Object.entries(catalog.places).filter(([c])=>c!=='14').sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'))
   function update(patch){
     setFilters(previous=>({...previous,...patch}))
-    setPage(0)
   }
   function showResults(){
     const panel=document.getElementById('results')
@@ -46,7 +44,7 @@ function Explorer({catalog}) {
   }
   return <main id="main" className="wrap" tabIndex={-1}>
     <h1>Consulta de indicadores</h1>
-    <p>Explore os dados de Roraima e dos 15 municípios por tema ou palavra-chave.</p>
+    <p>Explore os dados de Roraima e dos 15 municípios por tema.</p>
     <form onSubmit={ev=>{ev.preventDefault();showResults()}}>
       <label>Localidade
         <span><MapPin aria-hidden="true"/>
@@ -54,12 +52,6 @@ function Explorer({catalog}) {
             <option value="14">Roraima (estado)</option>
             {towns.map(([code,name])=><option value={code} key={code}>{name}</option>)}
           </select>
-        </span>
-      </label>
-      <label>Buscar indicador
-        <span><Search aria-hidden="true"/>
-          <input type="search" placeholder="Ex. população, PIB ou matrículas" maxLength={200}
-            value={q} onChange={e=>update({q:e.target.value})}/>
         </span>
       </label>
       <label>Período
@@ -75,18 +67,17 @@ function Explorer({catalog}) {
     <section aria-labelledby="topics">
       <div className="row">
         <h2 id="topics">Áreas temáticas</h2>
-        <button className="clear" disabled={!q&&!categoria&&!periodo} onClick={()=>update({...initial,localidade})}>Limpar filtros</button>
+        <button className="clear" disabled={!categoria&&!periodo} onClick={()=>update({...initial,localidade})}>Limpar filtros</button>
       </div>
       <div className="topics">
         {topics.map(([key,Icon,name])=><button key={key} aria-pressed={key===categoria}
           onClick={()=>update({categoria:categoria===key?'':key})}>
-          <Icon size={27} strokeWidth={1.7} aria-hidden="true"/>{name||key}
+          <Icon size={26} strokeWidth={1.7} aria-hidden="true"/>{name||key}
           {key===categoria && <Check size={18} aria-hidden="true"/>}
         </button>)}
       </div>
     </section>
-    <Results key={JSON.stringify(filters)+page} catalog={catalog} filters={filters} page={page}
-      changePage={next=>{setPage(next);requestAnimationFrame(showResults)}}/>
+    <Results key={JSON.stringify(filters)} catalog={catalog} filters={filters}/>
     <footer>Fonte: IBGE Cidades e SIDRA · Abra um indicador para consultar a série, o produtor e as notas metodológicas.</footer>
   </main>
 }

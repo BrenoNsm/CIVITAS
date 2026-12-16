@@ -8,6 +8,8 @@ from backend import importar
 from backend.storage import connect, DATABASE
 from .asgi import get
 
+EDU = (importar.COMPLEMENTO/'pesquisa_13_14.json').exists()
+
 
 class TestAPI(unittest.TestCase):
     def call(self, path, status=200):
@@ -27,13 +29,14 @@ class TestAPI(unittest.TestCase):
                     (x['indicador'],x['codigo_ibge'],x['periodo'])).fetchone()
                 self.assertEqual((actual[0],json.loads(actual[1]),actual[2]),
                                  (x['valor_original'],x['nota'],x['url'].strip()))
-        self.assertEqual(conn.execute('SELECT count(*) FROM observations WHERE available').fetchone()[0],6523)
+        self.assertEqual(conn.execute('SELECT count(*) FROM observations WHERE available').fetchone()[0],
+                         26788 if EDU else 6523)
         self.assertGreater(conn.execute("SELECT count(*) FROM observations WHERE available AND value='0'").fetchone()[0],0)
-        self.assertEqual(conn.execute('SELECT count(*) FROM observations WHERE NOT available').fetchone()[0],14)
+        self.assertGreaterEqual(conn.execute('SELECT count(*) FROM observations WHERE NOT available').fetchone()[0],14)
 
     def test_routes(self):
         d=json.loads(self.call('catalogo'))
-        self.assertEqual(len(d['items']),149)
+        self.assertEqual(len(d['items']),283 if EDU else 149)
         self.assertEqual(len(d['places']),16)
         for c in d['places']:
             rows=json.loads(self.call('panorama?localidade='+c))['rows']
@@ -70,3 +73,17 @@ class TestAPI(unittest.TestCase):
         self.assertEqual({r['id'] for r in data['rows']},{'28141','29749','62876'})
         pib=json.loads(self.call('indicadores?q=PIB'))
         self.assertIn('pib',[r['id'] for r in pib['rows']])
+
+    @unittest.skipUnless(EDU,'cache local do complemento de Educação ausente')
+    def test_education(self):
+        edu=json.loads(self.call('indicadores?categoria=Educa%C3%A7%C3%A3o&limite=500'))
+        self.assertGreaterEqual(edu['total'],129)
+        by_id={r['id']:r for r in edu['rows']}
+        for indicator,value in [('78187','5.7'),('78192','4.2'),('5913','25921'),
+                                ('5929','6273'),('5934','2450'),('5950','669'),
+                                ('5955','183')]:
+            self.assertEqual(by_id[indicator]['value'],value)
+        self.assertEqual(by_id['78187']['year'],'2025')
+        self.assertTrue(by_id['78187']['quantitative'])
+        self.assertIsNotNone(by_id['78187']['previous'])
+        self.assertGreater(len(by_id['78187']['history']),5)

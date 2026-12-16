@@ -24,6 +24,10 @@ coverage/
 /coletas/
 *.log
 
+# Cache local das respostas brutas baixadas do IBGE (reconstruível com --online)
+/backend/complemento/
+/tests/package-lock.json
+
 # Ferramentas de desenvolvimento reinstaláveis
 /web/.agents/skills/ui-ux-pro-max/
 
