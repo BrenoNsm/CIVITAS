@@ -37,12 +37,28 @@ input::placeholder{color:#57697c}
 .topics svg:last-child:not(:first-child){position:absolute;right:12px;top:12px}
 #results{background:white;padding:20px 24px 26px;border:1px solid var(--line);border-radius:13px;scroll-margin:16px}
 #results>p.summary{font-size:.86rem;margin:2px 0 4px}
+.results-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .downloads{gap:14px;color:var(--teal);font-size:.88rem}
 .downloads a,summary{padding:6px 0}
+.theme-search{position:relative;max-width:640px;margin:14px 0 4px}
+.theme-search label{display:block;margin-bottom:5px}
+.search-box{position:relative;display:flex;align-items:center}
+.search-box>svg{position:absolute;left:14px;top:14px;width:19px;height:19px;color:var(--teal);pointer-events:none}
+.search-box input{padding-right:88px}
+.clear-search{position:absolute;right:3px;top:1px;min-height:44px;padding:0 11px;border:0;background:transparent;color:#096961;font-size:.82rem;font-weight:600}
+.theme-search ul{position:absolute;z-index:10;left:0;right:0;top:calc(100% + 4px);list-style:none;margin:0;padding:4px;background:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:300px;overflow:auto}
+.theme-search li{display:flex;flex-direction:column;gap:1px;padding:9px 10px;border-radius:7px;cursor:pointer;overflow-wrap:anywhere}
+.theme-search li span{font-size:.9rem;font-weight:600;color:var(--navy)}
+.theme-search li small{font-size:.76rem}
+.theme-search li[aria-selected=true],.theme-search li:hover{background:#e4f5f1}
+.theme-search .empty-suggestion{cursor:default;color:var(--muted);font-size:.86rem}
 .group{margin-top:22px}
 .group-head{gap:10px;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
 .group-head h3{font-size:1.02rem}
-.group-head .count{font-size:.8rem;color:var(--muted)}
+.group-head .count{font-size:.8rem;font-weight:500;color:var(--muted);margin-left:4px}
+.collapse{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:7px 11px;border-color:var(--line);background:white;color:#096961;font-size:.82rem;font-weight:600}
+.collapse svg{color:var(--teal)}
+[hidden]{display:none!important}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:12px;align-items:start}
 .card{min-width:0;border:1px solid var(--line);border-radius:12px;background:white;overflow-wrap:anywhere}
 .card:hover{border-color:#9fb8c6}

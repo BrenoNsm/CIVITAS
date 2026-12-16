@@ -1,9 +1,10 @@
-import React, {useState} from 'react'
-import {ChevronDown, TrendingUp, TrendingDown, Minus} from 'lucide-react'
+import React, {useEffect, useMemo, useState} from 'react'
+import {ChevronDown, ChevronUp, Search, TrendingUp, TrendingDown, Minus} from 'lucide-react'
 import Series,{Downloads, Pending} from './Series'
 import {useApi, format, period} from './api'
 
 const GENERIC=new Set(['Municipal','Estadual','Federal','Privado','Pública','Urbana','Rural','Total'])
+const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 
 function titleOf(name){
   const parts=name.split(' > ')
@@ -17,6 +18,10 @@ function trail(name){
   let end=parts.length-1
   if (end > 0 && GENERIC.has(parts[end])) end--
   return parts.slice(0,end).join(' › ')
+}
+function labelOf(name){
+  const path=trail(name)
+  return titleOf(name)+(path?' — '+path:'')
 }
 
 function groupOf(item, category){
@@ -33,6 +38,13 @@ function groupOf(item, category){
     return parts[0]
   }
   return item.survey || 'Outros indicadores'
+}
+
+function inCategory(item, category){
+  if (!category) return false
+  if (item.category === category) return true
+  return category === 'Gestão pública' &&
+    (item.category === 'Administração' || item.category === 'Finanças públicas')
 }
 
 function trendOf(row){
@@ -72,9 +84,22 @@ function Trend({row}){
   </span>
 }
 
-export default function Results({catalog, filters, page, changePage}) {
+export default function Results({catalog, filters}) {
   const [expanded, expand] = useState(null)
-  const query = '/api/v1/indicadores?'+new URLSearchParams(filters)
+  const [collapsed, setCollapsed] = useState(()=>new Set())
+  const [search, setSearch] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [selected, setSelected] = useState(null)
+  const [focused, setFocused] = useState(false)
+  const [active, setActive] = useState(-1)
+
+  useEffect(()=>{
+    const timer=setTimeout(()=>setDebounced(search.trim()),220)
+    return ()=>clearTimeout(timer)
+  },[search])
+
+  const term=filters.categoria ? (selected ? catalog.items[selected].name : debounced) : ''
+  const query = '/api/v1/indicadores?'+new URLSearchParams({...filters, q:term})
   const request = useApi(query+'&inicio=0&limite=500')
   const {rows=[],total=0} = request.data || {}
   const heading = filters.categoria || 'Todos os temas'
@@ -90,44 +115,149 @@ export default function Results({catalog, filters, page, changePage}) {
     index.get(key).rows.push({row,item})
   }
   groups.sort((a,b)=>b.rows.length-a.rows.length || a.key.localeCompare(b.key,'pt-BR'))
+
+  const suggestions=useMemo(()=>{
+    if (!filters.categoria || selected || !search.trim()) return []
+    const needle=normalize(search.trim().replaceAll('›','>'))
+    return Object.entries(catalog.items)
+      .filter(([,item])=>inCategory(item,filters.categoria) &&
+        normalize(item.name+' '+item.category+' '+item.survey).includes(needle))
+      .sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR'))
+      .slice(0,8)
+  },[catalog,filters.categoria,search,selected])
+  const showSuggestions=focused && !selected && search.trim().length>0
+  const descriptor=selected ? titleOf(catalog.items[selected].name) : debounced
+
+  function chooseSuggestion(id,item){
+    setSelected(id)
+    setSearch(labelOf(item.name))
+    setFocused(false)
+    setActive(-1)
+    setCollapsed(new Set())
+  }
+  function changeSearch(value){
+    setSearch(value)
+    if (selected) setSelected(null)
+    setFocused(true)
+    setActive(-1)
+    setCollapsed(new Set())
+  }
+  function clearSearch(){
+    setSearch('')
+    setDebounced('')
+    setSelected(null)
+    setFocused(false)
+    setActive(-1)
+    setCollapsed(new Set())
+  }
+  function searchKeys(ev){
+    if (ev.key === 'ArrowDown' && suggestions.length) {
+      ev.preventDefault()
+      setFocused(true)
+      setActive(i=>Math.min(i+1,suggestions.length-1))
+    } else if (ev.key === 'ArrowUp' && suggestions.length) {
+      ev.preventDefault()
+      setFocused(true)
+      setActive(i=>Math.max(0,i-1))
+    } else if (ev.key === 'Enter' && showSuggestions && active >= 0 && suggestions[active]) {
+      ev.preventDefault()
+      const [id,item]=suggestions[active]
+      chooseSuggestion(id,item)
+    } else if (ev.key === 'Escape') {
+      setFocused(false)
+      setActive(-1)
+    }
+  }
+  function toggleGroup(key){
+    setCollapsed(previous=>{
+      const next=new Set(previous)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+  const allCollapsed=groups.length > 0 && groups.every(group=>collapsed.has(group.key))
+  function toggleAll(){
+    setCollapsed(allCollapsed ? new Set() : new Set(groups.map(group=>group.key)))
+  }
+  const activeOption=showSuggestions && active >= 0 ? suggestions[active] : null
+
   return <section id="results" tabIndex={-1} aria-label="Resultados da consulta">
     <div className="row">
       <h2>{heading}</h2>
-      {total>0 && <Downloads url={query+'&limite=500'} label="Baixar resultados"/>}
+      <div className="results-tools">
+        {groups.length > 1 && <button type="button" className="collapse" onClick={toggleAll}>
+          {allCollapsed ? 'Mostrar subáreas' : 'Minimizar subáreas'}
+        </button>}
+        {total>0 && <Downloads url={query+'&limite=500'} label="Baixar resultados"/>}
+      </div>
     </div>
+    {filters.categoria && <div className="theme-search">
+      <label htmlFor="theme-search">Buscar em {filters.categoria}</label>
+      <div className="search-box">
+        <Search aria-hidden="true"/>
+        <input id="theme-search" type="search" role="combobox" aria-expanded={showSuggestions}
+          aria-controls={showSuggestions?'search-suggestions':undefined}
+          aria-autocomplete="list" autoComplete="off"
+          aria-activedescendant={activeOption ? 'search-option-'+activeOption[0] : undefined}
+          placeholder="Digite para ver sugestões" maxLength={200} value={search}
+          onChange={event=>changeSearch(event.target.value)}
+          onFocus={()=>{setFocused(true);setActive(-1)}}
+          onBlur={()=>setFocused(false)}
+          onKeyDown={searchKeys}/>
+        {search && <button type="button" className="clear-search" onClick={clearSearch}>Limpar</button>}
+      </div>
+      {showSuggestions && <ul id="search-suggestions" role="listbox" aria-label={'Sugestões em '+filters.categoria}>
+        {suggestions.length ? suggestions.map(([id,item],position)=>
+          <li key={id} id={'search-option-'+id} role="option" aria-selected={position===active}
+            onMouseDown={event=>event.preventDefault()} onClick={()=>chooseSuggestion(id,item)}>
+            <span>{titleOf(item.name)}</span>
+            {trail(item.name) && <small>{trail(item.name)}</small>}
+          </li>)
+          : <li role="presentation" className="empty-suggestion">Nenhum indicador de {filters.categoria} encontrado.</li>}
+      </ul>}
+    </div>}
     {!request.data ? <Pending request={request}/> : <>
       <p role="status" className="summary">
         {total
-          ? `${total} ${total===1?'indicador':'indicadores'} · ${groups.length} ${groups.length===1?'subárea':'subáreas'} · ${catalog.places[filters.localidade]} · ${filters.periodo ? period(filters.periodo) : 'período mais recente de cada indicador'}`
-          : 'Nenhum resultado. Tente outro período ou tema.'}
+          ? `${total} ${total===1?'indicador':'indicadores'} · ${groups.length} ${groups.length===1?'subárea':'subáreas'} · ${catalog.places[filters.localidade]} · ${filters.periodo ? period(filters.periodo) : 'período mais recente de cada indicador'}${descriptor ? ` · busca: “${descriptor}”` : ''}`
+          : `Nenhum resultado${descriptor ? ` para “${descriptor}”` : ''}. Tente outro período ou tema.`}
       </p>
-      {groups.map(group=><section className="group" key={group.key} aria-label={group.key}>
-        <div className="row group-head">
-          <h3>{group.key}</h3>
-          <span className="count">{group.rows.length} {group.rows.length===1?'indicador':'indicadores'}</span>
-        </div>
-        <div className="cards">
-          {group.rows.map(({row,item})=>{
-            const open=expanded===row.id
-            const path=trail(item.name)
-            return <article key={row.id} className={'card'+(open?' open':'')}>
-              <button className="indicator" aria-expanded={open} onClick={()=>expand(open?null:row.id)}>
-                {path && <span className="eyebrow">{path.replaceAll(' > ',' › ')}</span>}
-                <span className="name">{titleOf(item.name)}</span>
-                <span className="value">{format(row,item)} {item.unit && <small>{item.unit}</small>}</span>
-                <span className="meta">
-                  <span className="period">{period(row.year)}</span>
-                  <Trend row={row}/>
-                </span>
-                <Sparkline points={row.history}/>
-                <small className="survey">{item.survey}</small>
-                <ChevronDown className="toggle" aria-hidden="true" size={19}/>
-              </button>
-              {open && <Series item={item} code={filters.localidade}/>}
-            </article>
-          })}
-        </div>
-      </section>)}
+      {groups.map((group,groupIndex)=>{
+        const isCollapsed=collapsed.has(group.key)
+        const panelId='group-panel-'+groupIndex
+        return <section className="group" key={group.key} aria-label={group.key}>
+          <div className="row group-head">
+            <h3>{group.key} <span className="count">{group.rows.length} {group.rows.length===1?'indicador':'indicadores'}</span></h3>
+            <button type="button" className="collapse" aria-expanded={!isCollapsed}
+              aria-controls={panelId} onClick={()=>toggleGroup(group.key)}>
+              {isCollapsed ? <ChevronDown aria-hidden="true" size={17}/> : <ChevronUp aria-hidden="true" size={17}/>}
+              {isCollapsed ? 'Mostrar' : 'Minimizar'}
+            </button>
+          </div>
+          <div id={panelId} className="cards" hidden={isCollapsed}>
+            {group.rows.map(({row,item})=>{
+              const open=expanded===row.id
+              const path=trail(item.name)
+              return <article key={row.id} className={'card'+(open?' open':'')}>
+                <button className="indicator" aria-expanded={open} onClick={()=>expand(open?null:row.id)}>
+                  {path && <span className="eyebrow">{path.replaceAll(' > ',' › ')}</span>}
+                  <span className="name">{titleOf(item.name)}</span>
+                  <span className="value">{format(row,item)} {item.unit && <small>{item.unit}</small>}</span>
+                  <span className="meta">
+                    <span className="period">{period(row.year)}</span>
+                    <Trend row={row}/>
+                  </span>
+                  <Sparkline points={row.history}/>
+                  <small className="survey">{item.survey}</small>
+                  <ChevronDown className="toggle" aria-hidden="true" size={19}/>
+                </button>
+                {open && <Series item={item} code={filters.localidade}/>}
+              </article>
+            })}
+          </div>
+        </section>
+      })}
     </>}
   </section>
 }

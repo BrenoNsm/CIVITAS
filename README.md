@@ -35,6 +35,8 @@ O modelo relaciona places, indicators, periods, sources e observations. Cada obs
 
 Selecione o estado ou município, o período e um tema da grade inspirada em exemplo.png. Clique novamente para desfazer a seleção. Gestão pública reúne Administração e Finanças públicas. Limpar filtros preserva a localidade. Mais recente considera o último resultado de cada indicador, que pode variar entre linhas. A área de resultados é um painel horizontal de cartões agrupados por subárea, com valor, unidade, período, variação sobre o período anterior e minigráfico da série; a busca por palavra-chave permanece apenas na API.
 
+Dentro de uma área temática, o painel oferece uma busca restrita àquela área, com sugestões do catálogo conforme o usuário digita (setas, Enter e Escape funcionam no campo); a consulta e a exportação seguem o termo escolhido. Cada subárea pode ser minimizada ou expandida individualmente, e o botão do cabeçalho minimiza ou mostra todas de uma vez.
+
 Abra um cartão para ver a série inteira, com fontes e notas por período. A consulta de resultados enriquecida inclui `previous` (período anterior) e `history` (até 12 pontos recentes) quando o indicador é quantitativo. A exportação superior inclui os resultados filtrados de todas as páginas até o limite de 500, suficiente para os 149 indicadores atuais. Dentro de uma série, CSV e Excel exportam o histórico completo do indicador. As antigas telas de comparação e mapa foram removidas. A consulta de comparação continua disponível na API.
 
 ## API
