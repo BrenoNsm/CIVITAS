@@ -14,7 +14,8 @@ class Contrast(unittest.TestCase):
         for fg,bg,minimum in [('173a52','ffffff',4.5),('0f766e','ffffff',4.5),
                               ('506479','f5f7fa',4.5),('1e293b','ffffff',4.5),
                               ('def0f4','173a52',4.5),('798c9b','ffffff',3),
-                              ('084fa6','ffffff',3)]:
+                              ('084fa6','ffffff',3),('096961','f0faf8',4.5),
+                              ('9a3412','fff7ed',4.5),('173a52','69dfc8',4.5)]:
             self.assertIn(fg,css)
             low,high=sorted(map(luminance,(fg,bg)))
             self.assertGreaterEqual((high+.05)/(low+.05),minimum)

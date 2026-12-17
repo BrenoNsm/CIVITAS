@@ -6,7 +6,23 @@ const {window:w}=new JSDOM(fs.readFileSync('web/dist/index.html','utf8'),{
   url:'https://localhost/',runScripts:'outside-only',pretendToBeVisual:true
 })
 w.HTMLElement.prototype.scrollIntoView=()=>{}
-w.fetch=async path=>({ok:true,json:()=>new Promise(resolve=>{replies.push(resolve);process.stdout.write(path+'\n')})})
+const chatReply={
+  resposta:'A população estimada de Roraima é 761.012 pessoas.',
+  links:[{
+    id:'29171',titulo:'População estimada',nome:'População estimada',categoria:'População',
+    tema:'População',localidade:'14',localidade_nome:'Roraima',periodo:'2025',
+    valor:'761.012',unidade:'pessoas',href:'/?localidade=14&categoria=Popula%C3%A7%C3%A3o&indicador=29171'
+  }],
+  sugestoes:['Qual a população de Boa Vista?']
+}
+let posted=null
+w.fetch=async (path,options={})=>{
+  if (path==='/api/v1/assistente' && options.method==='POST') {
+    posted=JSON.parse(options.body)
+    return {ok:true,json:async()=>chatReply}
+  }
+  return {ok:true,json:()=>new Promise(resolve=>{replies.push(resolve);process.stdout.write(path+'\n')})}
+}
 const $=s=>w.document.querySelector(s),all=s=>[...w.document.querySelectorAll(s)]
 w.eval(fs.readFileSync('web/dist'+$('script').getAttribute('src'),'utf8'))
 async function until(check){
@@ -18,10 +34,14 @@ async function until(check){
 }
 function change(el,v){
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,v)
-  el.dispatchEvent(new w.Event(el.tagName==='INPUT'?'input':'change',{bubbles:true}))
+  el.dispatchEvent(new w.Event(el.tagName==='INPUT'||el.tagName==='TEXTAREA'?'input':'change',{bubbles:true}))
 }
 async function test(){
   await until(()=>$('.indicator'))
+  assert.equal($('img.brand').getAttribute('alt'),'CIVITAS')
+  assert.match($('img.brand').getAttribute('src'),/civitas-logo\.png$/)
+  assert.equal($('link[rel="icon"]').getAttribute('href'),'/favicon.png')
+  assert.doesNotMatch($('header').textContent,/Inteligência Estatística/)
   assert.equal(all('.topics button').length,9)
   assert.equal(all('select').length,2)
   assert.equal(all('select')[0].options.length,16)
@@ -95,6 +115,38 @@ async function test(){
   await until(()=>$('.period')?.textContent==='2022')
   assert.ok(all('.period').every(el=>el.textContent==='2022'))
   assert.match($('.downloads a').href,/periodo=2022/)
-  console.error('OK · 9 temas, filtros, cartões, série, fonte e exportação')
+
+  const launcher=$('.chat-launcher')
+  assert.ok(launcher)
+  assert.equal(launcher.getAttribute('aria-expanded'),'false')
+  launcher.click()
+  await until(()=>$('#chat-panel'))
+  assert.equal($('#chat-title').textContent,'Clara')
+  const chatInput=$('#chat-input')
+  assert.ok(chatInput.labels.length>0)
+  assert.equal(w.document.activeElement,chatInput)
+  change(chatInput,'Qual a população de Roraima?')
+  await until(()=>!$('.chat-send').disabled)
+  $('.chat-send').click()
+  await until(()=>all('.chat-msg').some(el=>el.textContent.includes('761.012')))
+  assert.equal(posted.mensagem,'Qual a população de Roraima?')
+  assert.equal(posted.localidade,'1400100')
+  assert.equal(posted.periodo,'2022')
+  const chatLink=$('.chat-link')
+  assert.ok(chatLink)
+  assert.match(chatLink.getAttribute('href'),/indicador=29171/)
+  chatLink.click()
+  await until(()=>$('#results h2')?.textContent==='População' && $('.card.open[data-indicator="29171"]'))
+  assert.equal($('#chat-panel'),null)
+  await until(()=>$('.card.open tbody'))
+  assert.match($('.card.open').textContent,/População estimada/)
+  await until(()=>w.location.search.includes('indicador=29171'))
+  $('.chat-launcher').click()
+  await until(()=>$('#chat-panel'))
+  assert.ok($('.chat-log').textContent.includes('761.012'))
+  w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}))
+  await until(()=>!$('#chat-panel') && $('.chat-launcher'))
+  assert.equal($('.chat-launcher').getAttribute('aria-expanded'),'false')
+  console.error('OK · 9 temas, filtros, cartões, série, fonte, chat e exportação')
 }
 test().then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)})

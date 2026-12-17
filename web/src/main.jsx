@@ -1,10 +1,11 @@
-import React,{useState} from 'react'
+import React,{useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {GraduationCap, HeartPulse, Users, Banknote, MapPinned, BusFront, BriefcaseBusiness,
   HandHeart, Landmark, MapPin, CalendarDays, Database, Check} from 'lucide-react'
 import {useApi,period} from './api'
 import Results from './Results'
 import {Pending} from './Series'
+import Assistant from './Assistant'
 import './style.css'
 
 const topics=[
@@ -13,29 +14,66 @@ const topics=[
   ['Trabalho e rendimento',BriefcaseBusiness,'Trabalho e renda'],
   ['Desenvolvimento humano',HandHeart], ['Gestão pública',Landmark]
 ]
+const themeKeys=new Set(topics.map(([key])=>key))
+const themeFor=category=>category==='Administração'||category==='Finanças públicas'?'Gestão pública':category
 
 function Header({date}) {
   return <header><div className="wrap row">
     <div className="identity">
-      <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36">
-        <path fill="#69dfc8" d="M1 17l8-5v21H1zm12-8 8-5v29h-8z"/>
-        <path fill="white" d="M25 2l8 5v26h-8z"/>
-      </svg>
-      CIVITAS
-      <span>Inteligência Estatística para o Controle Externo</span>
+      <img className="brand" src="/civitas-logo.png" alt="CIVITAS" width="2172" height="724"/>
     </div>
     {date && <span className="date"><Database size={16} aria-hidden="true"/> Coleta em {date}</span>}
   </div></header>
 }
 
-const initial={localidade:'14',periodo:'',categoria:''}
+function initialFilters(catalog){
+  const params=new URLSearchParams(window.location.search)
+  const asked=params.get('localidade')
+  const localidade=catalog.places[asked]?asked:'14'
+  const askedPeriod=params.get('periodo')
+  const periodo=askedPeriod&&(catalog.years[localidade]||[]).includes(askedPeriod)?askedPeriod:''
+  const askedCategory=params.get('categoria')
+  let categoria=themeKeys.has(askedCategory)?askedCategory:''
+  const indicator=params.get('indicador')
+  if (indicator && catalog.items[indicator]) {
+    const derived=themeFor(catalog.items[indicator].category)
+    if (themeKeys.has(derived)) categoria=derived
+  }
+  return {localidade,periodo,categoria}
+}
+
+function initialFocus(catalog){
+  const id=new URLSearchParams(window.location.search).get('indicador')
+  return id && catalog.items[id] ? {id,nonce:0} : null
+}
 
 function Explorer({catalog}) {
-  const [filters,setFilters]=useState(initial)
+  const [filters,setFilters]=useState(()=>initialFilters(catalog))
+  const [focus,setFocus]=useState(()=>initialFocus(catalog))
   const {localidade,periodo,categoria}=filters
   const towns=Object.entries(catalog.places).filter(([c])=>c!=='14').sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'))
+
+  useEffect(()=>{
+    const params=new URLSearchParams()
+    if (localidade!=='14') params.set('localidade',localidade)
+    if (periodo) params.set('periodo',periodo)
+    if (categoria) params.set('categoria',categoria)
+    if (focus) params.set('indicador',focus.id)
+    const query=params.toString()
+    window.history.replaceState(null,'',query?'?'+query:window.location.pathname)
+  },[localidade,periodo,categoria,focus])
+
   function update(patch){
     setFilters(previous=>({...previous,...patch}))
+    setFocus(null)
+  }
+  function navigate(link){
+    const item=catalog.items[link.id]
+    const target=catalog.places[link.localidade]?link.localidade:filters.localidade
+    const theme=themeFor(item?.category||link.categoria||link.tema)
+    const period=link.periodo&&(catalog.years[target]||[]).includes(link.periodo)?link.periodo:''
+    setFilters({localidade:target,periodo:period,categoria:themeKeys.has(theme)?theme:''})
+    setFocus({id:link.id,nonce:Date.now()})
   }
   function showResults(){
     const panel=document.getElementById('results')
@@ -67,7 +105,7 @@ function Explorer({catalog}) {
     <section aria-labelledby="topics">
       <div className="row">
         <h2 id="topics">Áreas temáticas</h2>
-        <button className="clear" disabled={!categoria&&!periodo} onClick={()=>update({...initial,localidade})}>Limpar filtros</button>
+        <button className="clear" disabled={!categoria&&!periodo} onClick={()=>update({periodo:'',categoria:''})}>Limpar filtros</button>
       </div>
       <div className="topics">
         {topics.map(([key,Icon,name])=><button key={key} aria-pressed={key===categoria}
@@ -77,8 +115,9 @@ function Explorer({catalog}) {
         </button>)}
       </div>
     </section>
-    <Results key={JSON.stringify(filters)} catalog={catalog} filters={filters}/>
+    <Results key={JSON.stringify(filters)} catalog={catalog} filters={filters} focus={focus}/>
     <footer>Fonte: IBGE Cidades e SIDRA · Abra um indicador para consultar a série, o produtor e as notas metodológicas.</footer>
+    <Assistant filters={filters} onNavigate={navigate}/>
   </main>
 }
 

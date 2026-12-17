@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react'
+import React, {useEffect, useMemo, useRef, useState} from 'react'
 import {ChevronDown, ChevronUp, Search, TrendingUp, TrendingDown, Minus} from 'lucide-react'
 import Series,{Downloads, Pending} from './Series'
 import {useApi, format, period} from './api'
@@ -84,7 +84,7 @@ function Trend({row}){
   </span>
 }
 
-export default function Results({catalog, filters}) {
+export default function Results({catalog, filters, focus}) {
   const [expanded, expand] = useState(null)
   const [collapsed, setCollapsed] = useState(()=>new Set())
   const [search, setSearch] = useState('')
@@ -92,6 +92,7 @@ export default function Results({catalog, filters}) {
   const [selected, setSelected] = useState(null)
   const [focused, setFocused] = useState(false)
   const [active, setActive] = useState(-1)
+  const handledFocus = useRef(null)
 
   useEffect(()=>{
     const timer=setTimeout(()=>setDebounced(search.trim()),220)
@@ -102,6 +103,35 @@ export default function Results({catalog, filters}) {
   const query = '/api/v1/indicadores?'+new URLSearchParams({...filters, q:term})
   const request = useApi(query+'&inicio=0&limite=500')
   const {rows=[],total=0} = request.data || {}
+
+  useEffect(()=>{
+    if (!focus || !request.data) return
+    const token=focus.nonce+':'+focus.id
+    if (handledFocus.current===token || !rows.some(row=>row.id===focus.id)) return
+    handledFocus.current=token
+    expand(focus.id)
+    const item=catalog.items[focus.id]
+    if (item) {
+      const key=groupOf(item,filters.categoria)
+      setCollapsed(previous=>{
+        if (!previous.has(key)) return previous
+        const next=new Set(previous)
+        next.delete(key)
+        return next
+      })
+    }
+    const timer=setTimeout(()=>{
+      const article=[...document.querySelectorAll('[data-indicator]')]
+        .find(el=>el.getAttribute('data-indicator')===focus.id)
+      const button=article?.querySelector('.indicator')
+      if (button) {
+        button.scrollIntoView({block:'center'})
+        button.focus({preventScroll:true})
+      }
+    },0)
+    return ()=>clearTimeout(timer)
+  },[focus, request.data, rows, catalog, filters.categoria])
+
   const heading = filters.categoria || 'Todos os temas'
   const groups=[]
   const index=new Map()
@@ -239,7 +269,7 @@ export default function Results({catalog, filters}) {
             {group.rows.map(({row,item})=>{
               const open=expanded===row.id
               const path=trail(item.name)
-              return <article key={row.id} className={'card'+(open?' open':'')}>
+              return <article key={row.id} data-indicator={row.id} className={'card'+(open?' open':'')}>
                 <button className="indicator" aria-expanded={open} onClick={()=>expand(open?null:row.id)}>
                   {path && <span className="eyebrow">{path.replaceAll(' > ',' › ')}</span>}
                   <span className="name">{titleOf(item.name)}</span>

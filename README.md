@@ -20,8 +20,8 @@ Abra [CIVITAS](http://127.0.0.1:8000/) ou a [documentação interativa da API](h
 
 ## Arquitetura
 
-- React e Vite em web/src. O componente Explorer mantém os filtros. Results consulta a API com paginação e Series carrega o histórico sob demanda. A interface usa Inter local e Lucide React. O FastAPI serve web/dist após npm run build. Para desenvolvimento, mantenha o FastAPI em 8000 e rode npm run dev em outro terminal. O Vite encaminha /api para o FastAPI.
-- O backend em backend/main.py valida parâmetros com FastAPI. backend/queries.py executa filtros, pesquisa sem acentos, paginação e seleção temporal em SQL. backend/export.py produz CSV UTF-8 com separador ponto e vírgula e XLSX, com códigos como texto, números nativos, valores originais e proveniência.
+- React e Vite em web/src. O componente Explorer mantém os filtros e sincroniza a localidade, o período, o tema e o indicador em foco na URL. Results consulta a API com paginação e Series carrega o histórico sob demanda. Assistant exibe o chat da Clara; ao clicar em um link do chat, a consulta é refeita sem recarregar a página, o cartão é aberto e recebe foco. A interface usa Inter local e Lucide React. O FastAPI serve web/dist após npm run build. Para desenvolvimento, mantenha o FastAPI em 8000 e rode npm run dev em outro terminal. O Vite encaminha /api para o FastAPI.
+- O backend em backend/main.py valida parâmetros com FastAPI. backend/queries.py executa filtros, pesquisa sem acentos, paginação e seleção temporal em SQL. backend/export.py produz CSV UTF-8 com separador ponto e vírgula e XLSX, com códigos como texto, números nativos, valores originais e proveniência. backend/assistente.py atende o chat com recuperação restrita de indicadores, validação de escopo, limite de taxa e chamada a um provedor compatível com OpenAI. A chave fica apenas no servidor.
 - O importador backend/importar.py lê o ZIP ou consulta as APIs. backend/storage.py cria uma nova base SQLite com chaves estrangeiras, testa sua integridade e a publica por troca atômica no mesmo volume. As consultas abrem conexões somente de leitura. O processo de atualização é independente.
 - SQLite atende à carga inicial de leitura em um host. Não compartilhe esse arquivo entre máquinas. Para escrita concorrente ou várias réplicas com armazenamento independente, migre a camada de persistência e as consultas específicas de SQLite para um serviço de banco como PostgreSQL. Não houve ensaio de carga.
 
@@ -37,7 +37,25 @@ Selecione o estado ou município, o período e um tema da grade inspirada em exe
 
 Dentro de uma área temática, o painel oferece uma busca restrita àquela área, com sugestões do catálogo conforme o usuário digita (setas, Enter e Escape funcionam no campo); a consulta e a exportação seguem o termo escolhido. Cada subárea pode ser minimizada ou expandida individualmente, e o botão do cabeçalho minimiza ou mostra todas de uma vez.
 
-Abra um cartão para ver a série inteira, com fontes e notas por período. A consulta de resultados enriquecida inclui `previous` (período anterior) e `history` (até 12 pontos recentes) quando o indicador é quantitativo. A exportação superior inclui os resultados filtrados de todas as páginas até o limite de 500, suficiente para os 149 indicadores atuais. Dentro de uma série, CSV e Excel exportam o histórico completo do indicador. As antigas telas de comparação e mapa foram removidas. A consulta de comparação continua disponível na API.
+Abra um cartão para ver a série inteira, com fontes e notas por período. A consulta de resultados enriquecida inclui `previous` (período anterior) e `history` (até 12 pontos recentes) quando o indicador é quantitativo. A exportação superior inclui os resultados filtrados de todas as páginas até o limite de 500, suficiente para os 283 indicadores atuais. Dentro de uma série, CSV e Excel exportam o histórico completo do indicador. As antigas telas de comparação e mapa foram removidas. A consulta de comparação continua disponível na API.
+
+O cabeçalho usa a nova marca de `visual/head.png` em `web/public/civitas-logo.png`, sem o texto auxiliar, e o favicon de `visual/favicon.png` em `web/public/favicon.png`.
+
+## Assistente Clara (IA)
+
+O balão no canto inferior esquerdo abre o chat institucional **Clara**. Ela responde apenas sobre os indicadores de Roraima e dos 15 municípios disponíveis no CIVITAS. Cada resposta traz links validados para os cartões correspondentes; ao clicar, o painel de resultados carrega a localidade e o tema, abre o cartão, rola até ele e o foca, sem recarregar a página. A URL resultante pode ser compartilhada.
+
+A chave do provedor fica no servidor, no arquivo `.env` (ignorado pelo Git). Copie `.env.example` para `.env`, substitua `ASSISTENTE_API_KEY` pela sua chave e reinicie o Uvicorn. O padrão é a NVIDIA NIM, compatível com OpenAI:
+
+```dotenv
+ASSISTENTE_API_KEY=coloque_sua_chave_aqui
+ASSISTENTE_BASE_URL=https://integrate.api.nvidia.com/v1
+ASSISTENTE_MODELO=qwen/qwen4-35b-a3b
+ASSISTENTE_RPM=40
+ASSISTENTE_TIMEOUT=60
+```
+
+Para outro provedor compatível com OpenAI, altere `ASSISTENTE_BASE_URL` e `ASSISTENTE_MODELO`. O limite padrão de 40 RPM da NVIDIA NIM é aplicado no backend; ao ultrapassá-lo, a API responde 429 com `Retry-After`. O navegador não recebe a chave nem a base completa: o backend seleciona até 12 indicadores relevantes do SQLite, envia apenas o contexto resumido ao provedor e valida os IDs devolvidos antes de montar os links. Pedidos fora do escopo e tentativas de prompt injection são bloqueados antes da chamada ao provedor; o prompt de sistema também restringe o modelo aos dados do contexto. Como as perguntas são enviadas ao provedor configurado, a interface orienta a não enviar dados pessoais.
 
 ## API
 
@@ -45,15 +63,33 @@ Exemplos de GET na origem do servidor
 
 ```text
 /api/v1/catalogo
+/api/v1/assistente/status
 /api/v1/panorama?localidade=1400100
 /api/v1/indicadores?localidade=14&q=populacao&periodo=2022&inicio=0&limite=25
 /api/v1/serie?indicador=48985&localidade=14
 /api/v1/comparacao?indicador=pib&periodo=2023&municipios=1400100,1400027&formato=xlsx
 ```
 
-O catálogo contém metadados locais e períodos comparáveis. Para indicadores, omitir periodo seleciona o resultado mais recente de cada série. A paginação começa em zero e limita cada resposta a 500 linhas. As exportações seguem os parâmetros da consulta, inclusive a paginação informada à API. Os formatos são json, csv e xlsx.
+O assistente usa `POST /api/v1/assistente` com corpo JSON `{"mensagem": "...", "historico": [], "localidade": "14", "periodo": ""}` e retorna `resposta`, `links` (com `id`, `titulo`, `tema`, `localidade`, `periodo`, `valor`, `unidade` e `href`) e `sugestoes`. O catálogo contém metadados locais e períodos comparáveis. Para indicadores, omitir periodo seleciona o resultado mais recente de cada série. A paginação começa em zero e limita cada resposta a 500 linhas. As exportações seguem os parâmetros da consulta, inclusive a paginação informada à API. Os formatos são json, csv e xlsx.
 
 ## Atualizar
+
+### Catálogo INEP/FNDE
+
+O inventário de `CIVITAS_INEP_FNDE/fontes.json` está registrado em `data/educacao.sqlite`, separado do retrato IBGE. Consulte `GET /api/v1/fontes-educacao` ou execute `python -m backend.educacao catalog`. O processo diário descobre links dos catálogos INEP com intervalo de sete dias entre consultas; fontes FNDE ainda sem contrato validado ficam identificadas como candidatas. Nenhum cruzamento é calculado.
+
+Para selecionar uma edição e arquivar os bytes oficiais, sem consultar novamente um arquivo já arquivado:
+
+```bash
+python -m backend.educacao discover --source inep_censo_escolar
+python -m backend.educacao archive --source inep_censo_escolar --year 2024
+```
+
+Se a descoberta anterior registrou poucos anos, execute uma vez `python -m backend.educacao discover --source inep_censo_escolar --force`. O ano agora é identificado primeiro pelo nome do arquivo, evitando que um título de seção com vários anos descarte o link. Falhas transitórias de conexão recebem até três tentativas. O servidor `download.inep.gov.br` omite seu certificado intermediário RNP ICPEdu GR46 OV TLS CA 2025; o coletor inclui uma cópia pública desse intermediário em `backend/certs`, obtida da URL Authority Information Access do certificado do servidor (`https://secure.globalsign.com/cacert/rnpicpedugr46ovtlsca2025.crt`, SHA-256 do certificado: `E1:07:47:D4:DA:7B:AB:09:CB:A9:95:2F:01:9D:35:34:CB:9F:BA:07:0B:F1:3D:87:91:B1:69:9C:D2:FF:59:DD`). A verificação da cadeia e do nome do servidor permanece ativa. Também é possível baixar o arquivo pelo portal oficial e registrá-lo com `python -m backend.educacao archive --source inep_censo_escolar --year 2024 --file /caminho/arquivo.zip`. O arquivo local é validado e copiado para o armazenamento original.
+
+`--force` refaz a descoberta ou o download sob demanda. Arquivos originais ficam em `coletas/educacao`, com SHA-256, tamanho, URL e data no banco de controle. Para o Censo Escolar, `archive` também lê o CSV principal, filtra RR e grava as escolas e os campos `QT_MAT_BAS`, `QT_MAT_INF`, `QT_MAT_FUND` e `QT_MAT_MED` em `data/educacao.sqlite`. Os valores são mantidos como texto original, inclusive zero e ausência, sem somar categorias; `GET /api/v1/censo-escolar/escolas?ano=2024&municipio=1400233` oferece consulta paginada. O hash do ZIP impede reprocessar a mesma edição. IDEB e FNDE ainda estão somente no catálogo ou arquivo, sem observações publicadas. Os arquivos grandes são coletados apenas por comando explícito de fonte e ano.
+
+No Censo 2025, os dados de escola e matrícula vêm em tabelas separadas; o processador usa `CO_ENTIDADE` para associá-las e mantém matrícula ausente como ausente. Downloads interrompidos preservam o arquivo `.part` e tentam retomada por `Range`; se o servidor não aceitar retomada, reiniciam o arquivo. Os anos 2015–2025 foram arquivados e processados para RR, sem incluir ainda esses registros no painel visual. As outras fontes do pacote INEP/FNDE continuam pendentes de integração dos dados.
 
 Com a base inicial importada e a rede disponível, execute uma coleta pontual ou mantenha uma única instância do processo diário em outro terminal.
 
@@ -76,7 +112,7 @@ npm install --prefix tests
 npm test
 ```
 
-O teste da interface usa jsdom e chama o FastAPI por ASGI em memória. A suíte compara o inventário original, testa filtros, cobertura, formatos, simula falha de rede, reproduz a atualização e calcula contrastes. Não certifica conformidade WCAG. Consulte ACESSIBILIDADE.md para a revisão manual.
+O teste da interface usa jsdom e chama o FastAPI por ASGI em memória. A suíte compara o inventário original, testa filtros, cobertura, formatos, simula falha de rede, reproduz a atualização, calcula contrastes e cobre o chat (abertura, envio, links para cartões, navegação sem recarga e fechamento por Escape). Os testes do assistente simulam o provedor, verificam bloqueio de prompt injection e de assuntos fora do escopo, validação dos links, detecção de localidade e limite de taxa, sem usar rede. Não certifica conformidade WCAG. Consulte ACESSIBILIDADE.md para a revisão manual.
 
 ## Interface
 

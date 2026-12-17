@@ -1,0 +1,270 @@
+{
+  "versao": 1,
+  "data_levantamento": "2026-12-17",
+  "uf": "14",
+  "municipio_piloto": "1400233",
+  "fontes": [
+    {
+      "id": "inep_censo_escolar",
+      "produtor": "INEP",
+      "tipo": "catalogo_arquivo",
+      "catalogo": "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/censo-escolar",
+      "urls_candidatas": [
+        "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2024.zip",
+        "https://download.inep.gov.br/dados_abertos/microdados_censo_escolar_2025_.zip"
+      ],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "inep_ideb",
+      "produtor": "INEP",
+      "tipo": "catalogo_arquivo",
+      "catalogo": "https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb/resultados/2005-2025",
+      "urls_candidatas": [
+        "https://download.inep.gov.br/ideb/resultados/divulgacao_anos_iniciais_municipios_2023.xlsx"
+      ],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "inep_saeb",
+      "produtor": "INEP",
+      "tipo": "catalogo_arquivo",
+      "catalogo": "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/saeb",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "inep_sinopses",
+      "produtor": "INEP",
+      "tipo": "catalogo_arquivo",
+      "catalogo": "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/sinopses-estatisticas/educacao-basica",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "inep_indicadores",
+      "produtor": "INEP",
+      "tipo": "catalogo_arquivo",
+      "catalogo": "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais",
+      "urls_candidatas": [
+        "https://download.inep.gov.br/informacoes_estatisticas/indicadores_educacionais/2024/ICG_2024_ESCOLAS.zip"
+      ],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "inep_microdados",
+      "produtor": "INEP",
+      "tipo": "catalogo_arquivo",
+      "catalogo": "https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "fnde_pnae",
+      "produtor": "FNDE",
+      "tipo": "catalogo_arquivo_dinamico",
+      "catalogo": "https://www.fnde.gov.br/plataforma-antonieta-de-barros/dados/produtos-de-dados/visualizar/82",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "fnde_pnate",
+      "produtor": "FNDE",
+      "tipo": "catalogo_arquivo_dinamico",
+      "catalogo": "https://www.fnde.gov.br/plataforma-antonieta-de-barros/dados/produtos-de-dados/visualizar/56",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "fnde_pdde_execucao",
+      "produtor": "FNDE",
+      "tipo": "catalogo_arquivo_dinamico",
+      "catalogo": "https://www.fnde.gov.br/plataforma-antonieta-de-barros/dados/produtos-de-dados/visualizar/66",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "fnde_pdde_contas",
+      "produtor": "FNDE",
+      "tipo": "catalogo_arquivo_dinamico",
+      "catalogo": "https://www.fnde.gov.br/plataforma-antonieta-de-barros/dados/produtos-de-dados/visualizar/59",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "fnde_sigef",
+      "produtor": "FNDE",
+      "tipo": "consulta_web",
+      "catalogo": "https://www.fnde.gov.br/sigefweb/index.php/liberacoes",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "fnde_pdde_info",
+      "produtor": "FNDE",
+      "tipo": "consulta_web",
+      "catalogo": "https://webservice.fnde.gov.br/pddeinfo/",
+      "urls_candidatas": [],
+      "status": "catalogo_identificado",
+      "validacao_real": false
+    },
+    {
+      "id": "fnde_siope_gerais",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Dados_Gerais_Siope",
+      "parametros_candidatos": [
+        "Ano_Consulta",
+        "Num_Peri",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": true
+    },
+    {
+      "id": "fnde_siope_despesas",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Despesas_Siope",
+      "parametros_candidatos": [
+        "Ano_Consulta",
+        "Num_Peri",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": true
+    },
+    {
+      "id": "fnde_siope_despesas_funcao",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Despesas_Funcao_Educacao_Siope",
+      "parametros_candidatos": [
+        "Ano_Consulta",
+        "Num_Peri",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": true
+    },
+    {
+      "id": "fnde_siope_indicadores",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Indicadores_Siope",
+      "parametros_candidatos": [
+        "Ano_Consulta",
+        "Num_Peri",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": true
+    },
+    {
+      "id": "fnde_siope_receitas",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Receita_Siope",
+      "parametros_candidatos": [
+        "Ano_Consulta",
+        "Num_Peri",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": true
+    },
+    {
+      "id": "fnde_siope_complementares",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Informacoes_Complementares_Siope",
+      "parametros_candidatos": [
+        "Ano_Consulta",
+        "Num_Peri",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": true
+    },
+    {
+      "id": "fnde_siope_remuneracao",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Remuneracao_Siope",
+      "parametros_candidatos": [
+        "Ano_Declaracao",
+        "Num_Peri",
+        "Mes_Exercicio",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": false
+    },
+    {
+      "id": "fnde_siope_responsaveis",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "catalogo": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/aplicacao#!/recursos",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/DADOS_ABERTOS_SIOPE/versao/v1/odata",
+      "recurso": "Dados_Gerais_Siope_Dados_Responsaveis",
+      "parametros_candidatos": [
+        "Ano_Consulta",
+        "Num_Peri",
+        "Sig_UF"
+      ],
+      "status": "rota_candidata",
+      "validacao_real": false,
+      "permitir_coleta_padrao": false
+    },
+    {
+      "id": "fnde_fundeb_matriculas",
+      "produtor": "FNDE",
+      "tipo": "odata",
+      "base": "https://www.fnde.gov.br/olinda-ide/servico/FUNDEB_Matriculas/versao/v1/odata",
+      "recurso": "FUNDEBMatriculas",
+      "status": "rota_candidata",
+      "validacao_real": false
+    },
+    {
+      "id": "dados_gov",
+      "produtor": "Portal Brasileiro de Dados Abertos",
+      "tipo": "metacatalogo",
+      "catalogo": "https://dados.gov.br/swagger-ui/index.html",
+      "base": "https://dados.gov.br/dados/api/publico/",
+      "status": "rota_candidata",
+      "validacao_real": false
+    }
+  ]
+}
