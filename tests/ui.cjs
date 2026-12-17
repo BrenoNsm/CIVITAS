@@ -62,13 +62,20 @@ async function test(){
   for(const button of all('.topics button')){
     button.click()
     await until(()=>button.getAttribute('aria-pressed')==='true' && $('.indicator'))
-    assert.equal(all('[aria-pressed=true]').length,1)
+    assert.equal(all('.topics [aria-pressed=true]').length,1)
     assert.ok(all('.card').length>=1)
     if (button.textContent.includes('Educação') && all('.card').length>100) {
+      await until(()=>$('.education-card'))
+      assert.match($('.education-results').textContent,/Censo Escolar/)
+      assert.match($('.education-results').textContent,/IDEB observado/)
       assert.ok(all('.group').length>3)
       assert.match(w.document.body.textContent,/5,7/)
       assert.match(w.document.body.textContent,/Anos iniciais · Pública/)
       assert.match(w.document.body.textContent,/Matrículas › Ensino médio/)
+      change($('#theme-search'),'14004275')
+      await until(()=>$('.education-results')?.textContent.includes('INEP 14004275'))
+      assert.equal(all('.education-results .education-card').length,1)
+      $('.clear-search').click()
     }
   }
   const saude=all('.topics button').find(b=>b.textContent.includes('Saúde'))

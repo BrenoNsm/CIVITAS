@@ -116,7 +116,7 @@ function Explorer({catalog}) {
       </div>
     </section>
     <Results key={JSON.stringify(filters)} catalog={catalog} filters={filters} focus={focus}/>
-    <footer>Fonte: IBGE Cidades e SIDRA · Abra um indicador para consultar a série, o produtor e as notas metodológicas.</footer>
+    <footer>Fontes: IBGE Cidades e SIDRA; bases educacionais INEP quando disponíveis. Abra um indicador para consultar a série, o produtor e as notas metodológicas.</footer>
     <Assistant filters={filters} onNavigate={navigate}/>
   </main>
 }

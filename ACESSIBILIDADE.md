@@ -12,3 +12,5 @@ Os testes verificam contrastes de cores, rótulos, ausência de ordem de tabula�
 - Com NVDA ou Orca, conferir a leitura dos resultados, seleção do tema e cabeçalhos da tabela.
 - Conferir zoom de 200% e 400%, largura de 320 px, nomes longos de indicadores e notas de fonte.
 - Verificar alto contraste, mensagens sem resultados e recuperação de falha da API.
+
+Os grupos IDEB e Censo Escolar usam a mesma busca rotulada e os filtros de localidade e período da área Educação. A paginação tem botões Anterior/Próxima; valores ausentes são apresentados em texto e os links de proveniência têm nome visível. Revisar em navegador real a ordem de Tab, zoom de 200% e 400% e a grade em 320 px.

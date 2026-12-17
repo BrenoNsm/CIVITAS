@@ -14,6 +14,7 @@ import sys
 import ssl
 import time
 import zipfile
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -62,6 +63,11 @@ def connect():
           source_id TEXT NOT NULL, year INTEGER NOT NULL, sha256 TEXT NOT NULL,
           rows INTEGER NOT NULL, completed_at TEXT NOT NULL,
           PRIMARY KEY(source_id,year,sha256));
+        CREATE TABLE IF NOT EXISTS ideb_municipal (
+          year INTEGER NOT NULL, stage TEXT NOT NULL, municipality TEXT NOT NULL,
+          network TEXT NOT NULL, raw_value TEXT, source_url TEXT NOT NULL,
+          source_sha256 TEXT NOT NULL,
+          PRIMARY KEY(year,stage,municipality,network));
     ''')
     return db
 
@@ -118,10 +124,12 @@ def discover(db, source_id, force=False):
         raise
 
 
-def archive(db, source_id, year, force=False, max_bytes=2_000_000_000, local_file=None):
+def archive(db, source_id, year, force=False, max_bytes=2_000_000_000, local_file=None, match=None):
     """Download each discovered distribution once, preserving original bytes."""
     rows = db.execute('SELECT * FROM distributions WHERE source_id=? AND year=?',
                       (source_id, year)).fetchall()
+    if match:
+        rows = [row for row in rows if match in row['url']]
     if not rows:
         raise ValueError('Nenhum arquivo oficial descoberto para fonte/ano')
     results = []
@@ -314,6 +322,76 @@ def process_census(db, year):
     return {'status':'processado','schools':count}
 
 
+def process_ideb_initial(db, year=2025):
+    """Import the verified municipal 2025 initial-years IDEB spreadsheet for RR."""
+    if year != 2025:
+        raise ValueError('Contrato IDEB validado apenas para a edição 2025')
+    rows = db.execute('''SELECT * FROM distributions WHERE source_id='inep_ideb' AND year=?
+      AND status='archived' AND url LIKE '%divulgacao_anos_iniciais_municipios_2025.zip' ''',(year,)).fetchall()
+    if len(rows) != 1:
+        raise ValueError('ZIP oficial IDEB anos iniciais municipais 2025 não arquivado')
+    item = rows[0]
+    if db.execute('SELECT 1 FROM processed_files WHERE source_id=? AND year=? AND sha256=?',
+                  ('inep_ideb',year,item['sha256'])).fetchone():
+        return {'status':'reutilizado','rows':0}
+    ns = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+    with zipfile.ZipFile(item['path']) as outer:
+        members = [n for n in outer.namelist() if n.endswith('.xlsx') and not Path(n).name.startswith('~$')]
+        if len(members) != 1:
+            raise ValueError('Planilha XLSX do IDEB não identificada')
+        with zipfile.ZipFile(io.BytesIO(outer.read(members[0]))) as book:
+            strings = []
+            with book.open('xl/sharedStrings.xml') as source:
+                for _, element in ET.iterparse(source,events=('end',)):
+                    if element.tag == ns+'si':
+                        strings.append(''.join(t.text or '' for t in element.iter(ns+'t')))
+                        element.clear()
+            headers = None
+            count = 0
+            db.execute('SAVEPOINT ideb')
+            try:
+                db.execute("DELETE FROM ideb_municipal WHERE year=? AND stage='anos_iniciais'",(year,))
+                with book.open('xl/worksheets/sheet1.xml') as source:
+                    for _, element in ET.iterparse(source,events=('end',)):
+                        if element.tag != ns+'row':
+                            continue
+                        number = int(element.get('r'))
+                        if number < 10:
+                            element.clear()
+                            continue
+                        cells = {}
+                        for cell in element.findall(ns+'c'):
+                            column = re.match(r'[A-Z]+',cell.get('r')).group()
+                            value = cell.find(ns+'v')
+                            raw = value.text if value is not None else ''
+                            cells[column] = strings[int(raw)] if cell.get('t')=='s' and raw else raw
+                        if number == 10:
+                            headers = {value:column for column,value in cells.items() if value}
+                            if not {'SG_UF','CO_MUNICIPIO','REDE','VL_OBSERVADO_2025'} <= headers.keys():
+                                raise ValueError('Esquema IDEB inesperado')
+                        elif cells.get(headers['SG_UF']) == 'RR':
+                            code = cells.get(headers['CO_MUNICIPIO'],'')
+                            if not re.fullmatch(r'14\d{5}',code):
+                                raise ValueError('Código municipal IDEB inesperado')
+                            db.execute('''INSERT INTO ideb_municipal VALUES(?,?,?,?,?,?,?)''',
+                                       (year,'anos_iniciais',code,cells.get(headers['REDE'],''),
+                                        cells.get(headers['VL_OBSERVADO_2025']) or None,
+                                        item['url'],item['sha256']))
+                            count += 1
+                        element.clear()
+                if count == 0:
+                    raise ValueError('Nenhum município RR encontrado no IDEB')
+                db.execute('INSERT INTO processed_files VALUES(?,?,?,?,?)',
+                           ('inep_ideb',year,item['sha256'],count,now()))
+                db.execute('RELEASE ideb')
+                db.commit()
+            except Exception:
+                db.execute('ROLLBACK TO ideb')
+                db.execute('RELEASE ideb')
+                raise
+    return {'status':'processado','rows':count}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('action', choices=('catalog', 'discover', 'archive', 'process'))
@@ -321,6 +399,7 @@ def main():
     p.add_argument('--year', type=int)
     p.add_argument('--force', action='store_true')
     p.add_argument('--file', type=Path, help='arquivo oficial já baixado, para arquivar localmente')
+    p.add_argument('--match', help='trecho da URL para selecionar distribuições de uma edição')
     args = p.parse_args()
     with connect() as db:
         register(db)
@@ -333,13 +412,18 @@ def main():
         elif args.action == 'archive':
             if not args.source or not args.year:
                 p.error('--source e --year obrigatórios')
-            result = archive(db,args.source,args.year,args.force,local_file=args.file)
+            result = archive(db,args.source,args.year,args.force,local_file=args.file,match=args.match)
             if args.source == 'inep_censo_escolar':
                 result = {'archive':result,'census':process_census(db,args.year)}
+            elif args.source == 'inep_ideb' and args.year == 2025 and args.match == 'divulgacao_anos_iniciais_municipios':
+                result = {'archive':result,'ideb':process_ideb_initial(db,args.year)}
         else:
-            if args.source != 'inep_censo_escolar' or not args.year:
-                p.error('process exige --source inep_censo_escolar e --year')
-            result = process_census(db,args.year)
+            if args.source == 'inep_censo_escolar' and args.year:
+                result = process_census(db,args.year)
+            elif args.source == 'inep_ideb' and args.year == 2025:
+                result = process_ideb_initial(db,args.year)
+            else:
+                p.error('fonte/ano ainda sem processador validado')
         print(json.dumps(result,ensure_ascii=False,indent=2))
 
 

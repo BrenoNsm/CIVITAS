@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react'
 import {ChevronDown, ChevronUp, Search, TrendingUp, TrendingDown, Minus} from 'lucide-react'
 import Series,{Downloads, Pending} from './Series'
+import Education from './Education'
 import {useApi, format, period} from './api'
 
 const GENERIC=new Set(['Municipal','Estadual','Federal','Privado','Pública','Urbana','Rural','Total'])
@@ -230,7 +231,7 @@ export default function Results({catalog, filters, focus}) {
           aria-controls={showSuggestions?'search-suggestions':undefined}
           aria-autocomplete="list" autoComplete="off"
           aria-activedescendant={activeOption ? 'search-option-'+activeOption[0] : undefined}
-          placeholder="Digite para ver sugestões" maxLength={200} value={search}
+          placeholder={filters.categoria==='Educação'?'Busque indicadores, escolas, redes ou códigos':'Digite para ver sugestões'} maxLength={200} value={search}
           onChange={event=>changeSearch(event.target.value)}
           onFocus={()=>{setFocused(true);setActive(-1)}}
           onBlur={()=>setFocused(false)}
@@ -244,14 +245,16 @@ export default function Results({catalog, filters, focus}) {
             <span>{titleOf(item.name)}</span>
             {trail(item.name) && <small>{trail(item.name)}</small>}
           </li>)
-          : <li role="presentation" className="empty-suggestion">Nenhum indicador de {filters.categoria} encontrado.</li>}
+          : <li role="presentation" className="empty-suggestion">{filters.categoria==='Educação'?'Continue digitando para buscar nas bases oficiais.':`Nenhum indicador de ${filters.categoria} encontrado.`}</li>}
       </ul>}
     </div>}
+    {filters.categoria==='Educação'&&<Education filters={filters} places={catalog.places}
+      search={debounced} selected={selected}/>}
     {!request.data ? <Pending request={request}/> : <>
       <p role="status" className="summary">
         {total
-          ? `${total} ${total===1?'indicador':'indicadores'} · ${groups.length} ${groups.length===1?'subárea':'subáreas'} · ${catalog.places[filters.localidade]} · ${filters.periodo ? period(filters.periodo) : 'período mais recente de cada indicador'}${descriptor ? ` · busca: “${descriptor}”` : ''}`
-          : `Nenhum resultado${descriptor ? ` para “${descriptor}”` : ''}. Tente outro período ou tema.`}
+          ? `${total} ${total===1?'indicador IBGE':'indicadores IBGE'} · ${groups.length} ${groups.length===1?'subárea':'subáreas'} · ${catalog.places[filters.localidade]} · ${filters.periodo ? period(filters.periodo) : 'período mais recente de cada indicador'}${descriptor ? ` · busca: “${descriptor}”` : ''}`
+          : `Nenhum indicador IBGE${descriptor ? ` para “${descriptor}”` : ''}. ${filters.categoria==='Educação'?'Veja também as bases oficiais acima.':'Tente outro período ou tema.'}`}
       </p>
       {groups.map((group,groupIndex)=>{
         const isCollapsed=collapsed.has(group.key)

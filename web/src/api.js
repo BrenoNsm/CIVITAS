@@ -4,6 +4,7 @@ export function useApi(url, delay = 0) {
   const [response, setResponse] = useState({})
   const [attempt, retry] = useState(0)
   useEffect(() => {
+    if (!url) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {

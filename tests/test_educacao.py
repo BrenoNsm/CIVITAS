@@ -119,6 +119,34 @@ class EducationTests(unittest.TestCase):
                     self.assertEqual(db.execute("SELECT raw_value FROM census_values WHERE school_code='00123' AND field='QT_MAT_BAS'").fetchone()[0],'0')
                     self.assertIsNone(db.execute("SELECT raw_value FROM census_values WHERE school_code='00124' AND field='QT_MAT_BAS'").fetchone()[0])
 
+    def test_ideb_preserves_unavailable_marker(self):
+        ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+        strings = ['SG_UF','CO_MUNICIPIO','REDE','VL_OBSERVADO_2025','RR','Municipal','-']
+        shared = '<sst xmlns="'+ns+'">'+''.join('<si><t>'+s+'</t></si>' for s in strings)+'</sst>'
+        def cell(col,row,index):
+            return f'<c r="{col}{row}" t="s"><v>{index}</v></c>'
+        sheet = ('<worksheet xmlns="'+ns+'"><sheetData><row r="10">'+''.join(
+            cell(col,10,i) for i,col in enumerate('ABCD'))+'</row><row r="11">'+
+            cell('A',11,4)+'<c r="B11"><v>1400233</v></c>'+cell('C',11,5)+cell('D',11,6)+
+            '</row></sheetData></worksheet>')
+        with tempfile.TemporaryDirectory() as root:
+            xlsx = io.BytesIO()
+            with zipfile.ZipFile(xlsx,'w') as book:
+                book.writestr('xl/sharedStrings.xml',shared)
+                book.writestr('xl/worksheets/sheet1.xml',sheet)
+            path = Path(root)/'ideb.zip'
+            with zipfile.ZipFile(path,'w') as outer:
+                outer.writestr('divulgacao_anos_iniciais_municipios_2025.xlsx',xlsx.getvalue())
+            with patch.object(educacao,'STATE',Path(root)/'state.sqlite'):
+                with educacao.connect() as db:
+                    educacao.register(db)
+                    db.execute("INSERT INTO distributions(source_id,year,url,status,sha256,path) VALUES(?,?,?,?,?,?)",
+                               ('inep_ideb',2025,'https://download.inep.gov.br/ideb/resultados/divulgacao_anos_iniciais_municipios_2025.zip','archived','hash',str(path)))
+                    db.commit()
+                    self.assertEqual(educacao.process_ideb_initial(db)['rows'],1)
+                    self.assertEqual(educacao.process_ideb_initial(db)['status'],'reutilizado')
+                    self.assertEqual(db.execute('SELECT raw_value FROM ideb_municipal').fetchone()[0],'-')
+
 
 if __name__ == '__main__':
     unittest.main()
